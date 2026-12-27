@@ -11,7 +11,7 @@ param([string]$LocalPackages = '')
 $ErrorActionPreference = 'Stop'
 
 # この並びのまま、アプリの画面に出る。ほかは ID の順で後ろに続く
-$order = 'steam', 'epic', 'gog', 'ubisoft', 'battlenet', 'view-tiles', 'view-list', 'igdb'
+$order = 'steam', 'epic', 'gog', 'ubisoft', 'battlenet', 'view-cards', 'view-tiles', 'view-list', 'search', 'tag-filter', 'filter-sets', 'igdb'
 
 # zip は、この手順（の公開した版）で作られたものに限る。手順のファイル名だけを見ると、
 # フォークや PR に置いた偽の手順も通ってしまうので、タグまで含めて一致を確かめる
@@ -37,7 +37,7 @@ function Read-Manifest([string]$Zip) {
     if ($manifest.id -cnotmatch '\A[a-z0-9]+(-[a-z0-9]+)*\z') { throw "id が正しくありません: $($manifest.id)" }
     if (-not [version]::TryParse($manifest.version, [ref]$version)) { throw "version が正しくありません: $($manifest.version)" }
     foreach ($key in 'name', 'description', 'author') { if (-not "$($manifest.$key)".Trim()) { throw "$key がありません" } }
-    if ($manifest.category -cnotin 'store', 'view', 'metadata') { throw "category が正しくありません: $($manifest.category)" }
+    if ($manifest.category -cnotin 'store', 'view', 'filter', 'metadata') { throw "category が正しくありません: $($manifest.category)" }
     if ($manifest.apiVersion -isnot [long] -or $manifest.apiVersion -lt 1) { throw 'apiVersion が正しくありません' }
     if ($manifest.assembly -cnotmatch '\A[^/\\:]+\.dll\z' -or $manifest.assembly -cnotin $names) { throw "zip に $($manifest.assembly) がありません" }
     $manifest

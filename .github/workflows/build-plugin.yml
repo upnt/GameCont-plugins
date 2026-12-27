@@ -1,0 +1,19 @@
+name: Build plugin
+
+# 各プラグインのリポジトリから呼び出して使う
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: dotnet build src -c Release -t:PackPlugin -warnaserror
+      - run: if (Test-Path tests) { dotnet test tests -c Release -warnaserror }

@@ -1,0 +1,56 @@
+name: Release plugin
+
+# 各プラグインのリポジトリから、タグの push で呼び出して使う。
+# 一覧に載せられるのは、この手順で作って証明書を付けた zip だけ（build.ps1 の $signers）
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  # プラグインのコードが動くので、書き込みや証明書の発行の権限は渡さない
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check tag
+        env:
+          TAG: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          $version = (Get-Content src/plugin.json -Raw | ConvertFrom-Json).version
+          if ($env:REF_TYPE -ne 'tag' -or $env:TAG -cne "v$version") { throw "タグ（$env:TAG）を src/plugin.json の version（$version）に合わせてください" }
+      - run: if (Test-Path tests) { dotnet test tests -c Release -warnaserror }
+      - run: dotnet build src -c Release -t:PackPlugin -warnaserror
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plugin
+          path: artifacts/*.zip
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: plugin
+          path: plugin
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: plugin/*.zip
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" plugin/*.zip --verify-tag --generate-notes --title "$TAG"
